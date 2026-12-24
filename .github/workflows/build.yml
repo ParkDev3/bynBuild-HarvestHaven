@@ -36,18 +36,6 @@ jobs:
           cd /tmp/harvest_app
           flutter pub get
 
-      - name: Configure Android internet permission
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path('/tmp/harvest_app/android/app/src/main/AndroidManifest.xml')
-          s = p.read_text()
-          permission = '    <uses-permission android:name="android.permission.INTERNET"/>'
-          if permission not in s:
-              s = s.replace('<manifest', '<manifest\\n' + permission, 1)
-          p.write_text(s)
-          PY
-
       - name: Build release APK
         run: |
           cd /tmp/harvest_app
