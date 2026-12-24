@@ -1,0 +1,60 @@
+name: Build Harvest Haven APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Create fresh Flutter Android project
+        run: |
+          mkdir -p /tmp/harvest_app
+          flutter create --project-name harvesthaven --org com.harvesthaven --platforms android /tmp/harvest_app
+
+      - name: Copy app sources and assets
+        run: |
+          cp pubspec.yaml /tmp/harvest_app/pubspec.yaml
+          rm -rf /tmp/harvest_app/lib
+          cp -R lib /tmp/harvest_app/lib
+          rm -rf /tmp/harvest_app/assets
+          cp -R assets /tmp/harvest_app/assets
+          rm -rf /tmp/harvest_app/test
+          cd /tmp/harvest_app
+          flutter pub get
+
+      - name: Configure Android internet permission
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('/tmp/harvest_app/android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          permission = '<uses-permission android:name="android.permission.INTERNET"/>'
+          if permission not in s:
+              s = s.replace('<manifest', '<manifest\\n    ' + permission, 1)
+          p.write_text(s)
+          PY
+
+      - name: Build release APK
+        run: |
+          cd /tmp/harvest_app
+          flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: harvest-haven-release-apk
+          path: /tmp/harvest_app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
